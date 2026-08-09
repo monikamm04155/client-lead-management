@@ -6,20 +6,23 @@ const API = "http://localhost:5000/api/leads";
 
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-
   const [leads, setLeads] = useState([]);
 
   const [form, setForm] = useState({
     name: "",
     email: "",
     phone: "",
+    source: "",
     status: "New",
+    notes: "",
+    followUpDate: "",
   });
 
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
 
+  // Dashboard counts
   const totalLeads = leads.length;
 
   const newLeads = leads.filter(
@@ -34,10 +37,15 @@ function App() {
     (lead) => lead.status === "Converted"
   ).length;
 
+  // Search and filter
   const filteredLeads = leads.filter((lead) => {
     const matchesSearch =
-      lead.name.toLowerCase().includes(search.toLowerCase()) ||
-      lead.email.toLowerCase().includes(search.toLowerCase());
+      (lead.name || "")
+        .toLowerCase()
+        .includes(search.toLowerCase()) ||
+      (lead.email || "")
+        .toLowerCase()
+        .includes(search.toLowerCase());
 
     const matchesStatus =
       filterStatus === "All" ||
@@ -46,22 +54,26 @@ function App() {
     return matchesSearch && matchesStatus;
   });
 
+  // Fetch all leads
   const fetchLeads = async () => {
     try {
       const response = await fetch(API);
       const data = await response.json();
+
       setLeads(data);
     } catch (error) {
       console.error("Error fetching leads:", error);
     }
   };
 
+  // Fetch leads after login
   useEffect(() => {
     if (isLoggedIn) {
       fetchLeads();
     }
   }, [isLoggedIn]);
 
+  // Handle form changes
   const handleChange = (e) => {
     setForm({
       ...form,
@@ -69,11 +81,13 @@ function App() {
     });
   };
 
+  // Add or update lead
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     try {
       if (editingId) {
+        // UPDATE
         await fetch(`${API}/${editingId}`, {
           method: "PUT",
           headers: {
@@ -84,6 +98,7 @@ function App() {
 
         setEditingId(null);
       } else {
+        // ADD
         await fetch(API, {
           method: "POST",
           headers: {
@@ -93,11 +108,15 @@ function App() {
         });
       }
 
+      // Reset form
       setForm({
         name: "",
         email: "",
         phone: "",
+        source: "",
         status: "New",
+        notes: "",
+        followUpDate: "",
       });
 
       fetchLeads();
@@ -106,23 +125,32 @@ function App() {
     }
   };
 
+  // Edit lead
   const editLead = (lead) => {
     setEditingId(lead._id);
 
     setForm({
-      name: lead.name,
-      email: lead.email,
-      phone: lead.phone,
-      status: lead.status,
+      name: lead.name || "",
+      email: lead.email || "",
+      phone: lead.phone || "",
+      source: lead.source || "",
+      status: lead.status || "New",
+      notes: lead.notes || "",
+      followUpDate: lead.followUpDate
+        ? lead.followUpDate.substring(0, 10)
+        : "",
     });
   };
 
+  // Delete lead
   const deleteLead = async (id) => {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this lead?"
     );
 
-    if (!confirmDelete) return;
+    if (!confirmDelete) {
+      return;
+    }
 
     try {
       await fetch(`${API}/${id}`, {
@@ -135,7 +163,22 @@ function App() {
     }
   };
 
-  // Show Login page
+  // Cancel editing
+  const cancelEdit = () => {
+    setEditingId(null);
+
+    setForm({
+      name: "",
+      email: "",
+      phone: "",
+      source: "",
+      status: "New",
+      notes: "",
+      followUpDate: "",
+    });
+  };
+
+  // Login page
   if (!isLoggedIn) {
     return (
       <Login
@@ -144,6 +187,7 @@ function App() {
     );
   }
 
+  // Main CRM
   return (
     <div className="app">
 
@@ -191,11 +235,14 @@ function App() {
       <div className="form-card">
 
         <h2>
-          {editingId ? "Edit Lead" : "Add New Lead"}
+          {editingId
+            ? "Edit Lead"
+            : "Add New Lead"}
         </h2>
 
         <form onSubmit={handleSubmit}>
 
+          {/* Name */}
           <input
             type="text"
             name="name"
@@ -205,6 +252,7 @@ function App() {
             required
           />
 
+          {/* Email */}
           <input
             type="email"
             name="email"
@@ -214,6 +262,7 @@ function App() {
             required
           />
 
+          {/* Phone */}
           <input
             type="text"
             name="phone"
@@ -223,25 +272,102 @@ function App() {
             required
           />
 
+          {/* Source */}
+          <select
+            name="source"
+            value={form.source}
+            onChange={handleChange}
+          >
+            <option value="">
+              Select Source
+            </option>
+
+            <option value="Website">
+              Website
+            </option>
+
+            <option value="Google">
+              Google
+            </option>
+
+            <option value="LinkedIn">
+              LinkedIn
+            </option>
+
+            <option value="Instagram">
+              Instagram
+            </option>
+
+            <option value="Referral">
+              Referral
+            </option>
+
+            <option value="Other">
+              Other
+            </option>
+          </select>
+
+          {/* Status */}
           <select
             name="status"
             value={form.status}
             onChange={handleChange}
           >
-            <option value="New">New</option>
-            <option value="Contacted">Contacted</option>
-            <option value="Converted">Converted</option>
+            <option value="New">
+              New
+            </option>
+
+            <option value="Contacted">
+              Contacted
+            </option>
+
+            <option value="Converted">
+              Converted
+            </option>
           </select>
 
+          {/* Notes */}
+          <textarea
+            name="notes"
+            placeholder="Follow-up notes"
+            value={form.notes}
+            onChange={handleChange}
+            rows="4"
+          />
+
+          {/* Follow-up Date */}
+          <input
+            type="date"
+            name="followUpDate"
+            value={form.followUpDate}
+            onChange={handleChange}
+          />
+
+          {/* Submit */}
           <button type="submit">
-            {editingId ? "Update Lead" : "Add Lead"}
+            {editingId
+              ? "Update Lead"
+              : "Add Lead"}
           </button>
+
+          {/* Cancel */}
+          {editingId && (
+            <button
+              type="button"
+              onClick={cancelEdit}
+              style={{
+                background: "#6b7280",
+              }}
+            >
+              Cancel
+            </button>
+          )}
 
         </form>
 
       </div>
 
-      {/* Leads */}
+      {/* Leads Section */}
       <div className="leads">
 
         <h2>All Leads</h2>
@@ -264,10 +390,21 @@ function App() {
               setFilterStatus(e.target.value)
             }
           >
-            <option value="All">All Status</option>
-            <option value="New">New</option>
-            <option value="Contacted">Contacted</option>
-            <option value="Converted">Converted</option>
+            <option value="All">
+              All Status
+            </option>
+
+            <option value="New">
+              New
+            </option>
+
+            <option value="Contacted">
+              Contacted
+            </option>
+
+            <option value="Converted">
+              Converted
+            </option>
           </select>
 
         </div>
@@ -277,6 +414,7 @@ function App() {
           <p>No matching leads found.</p>
         ) : (
           filteredLeads.map((lead) => (
+
             <div
               className="lead-card"
               key={lead._id}
@@ -285,19 +423,43 @@ function App() {
               <h3>{lead.name}</h3>
 
               <p>
-                Email: {lead.email}
+                <strong>Email:</strong>{" "}
+                {lead.email}
               </p>
 
               <p>
-                Phone: {lead.phone}
+                <strong>Phone:</strong>{" "}
+                {lead.phone}
               </p>
 
               <p>
-                Status: {lead.status}
+                <strong>Source:</strong>{" "}
+                {lead.source || "Not specified"}
+              </p>
+
+              <p>
+                <strong>Status:</strong>{" "}
+                {lead.status}
+              </p>
+
+              <p>
+                <strong>Notes:</strong>{" "}
+                {lead.notes || "No notes"}
+              </p>
+
+              <p>
+                <strong>Follow-up:</strong>{" "}
+                {lead.followUpDate
+                  ? new Date(
+                      lead.followUpDate
+                    ).toLocaleDateString()
+                  : "Not set"}
               </p>
 
               <button
-                onClick={() => editLead(lead)}
+                onClick={() =>
+                  editLead(lead)
+                }
               >
                 Edit
               </button>
@@ -315,6 +477,7 @@ function App() {
               </button>
 
             </div>
+
           ))
         )}
 
